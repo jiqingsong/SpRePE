@@ -247,10 +247,10 @@ class Attention(nn.Module):
         else:
             self.proj_drop = nn.Identity()
         
-        self.if_rope = pos_embed_scheme=='sprepe'
-        self.if_rope_fix_grid = pos_embed_scheme=='sprepe_fix_grid'
-        self.if_rope_fix_same = pos_embed_scheme=='sprepe_fix_same'
-        self.if_rope_fix_random = pos_embed_scheme=='sprepe_fix_random'
+        self.if_sprepe = pos_embed_scheme=='sprepe'
+        self.if_sprepe_fix_grid = pos_embed_scheme=='sprepe_fix_grid'
+        self.if_sprepe_fix_same = pos_embed_scheme=='sprepe_fix_same'
+        self.if_sprepe_fix_random = pos_embed_scheme=='sprepe_fix_random'
         self.if_axialrope = pos_embed_scheme=='axial_rope'
         self.if_axialrope_ape = pos_embed_scheme=='axial_rope_ape'
         self.if_mixrope = pos_embed_scheme=='mix_rope'
@@ -299,19 +299,19 @@ class Attention(nn.Module):
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
 
-        if self.if_rope_fix_grid:
+        if self.if_sprepe_fix_grid:
             print('with rope fix grid', flush=True)
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, imgs, ps, ps, init_strategy='grid', trainable=False)
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
         
-        if self.if_rope_fix_same:
+        if self.if_sprepe_fix_same:
             print('with rope fix same', flush=True)
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, imgs, ps, ps, init_strategy='same', trainable=False)
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
         
-        if self.if_rope_fix_random:
+        if self.if_sprepe_fix_random:
             print('with rope fix random', flush=True)
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, imgs, ps, ps, init_strategy='random', trainable=False)
             self.softmax = nn.Softmax(dim=-1) 
@@ -363,7 +363,7 @@ class Attention(nn.Module):
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
             self.axial_rope = AxialRope((imgs[0] // ps[0], imgs[1] // ps[1]), self.head_dim // 2)
 
-        if self.if_rope:
+        if self.if_sprepe:
             print('with rope', flush=True)
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, imgs, ps, ps)
             self.softmax = nn.Softmax(dim=-1) 
@@ -630,7 +630,7 @@ class Attention(nn.Module):
             x = F.scaled_dot_product_attention(q, k, v, dropout_p=self.attn_drop_rate)
             flag = 1
 
-        if self.if_rope or self.if_rope_fix_grid or self.if_rope_fix_random or self.if_rope_fix_same:
+        if self.if_sprepe or self.if_sprepe_fix_grid or self.if_sprepe_fix_random or self.if_sprepe_fix_same:
             # print(self.spheric_rope.midpoint_theta._version)
             q, k = self.spheric_rope(q, k)
             q = q.to(dtype=v.dtype)
