@@ -118,7 +118,7 @@ class Attention(nn.Module):
         else:
             self.proj_drop = nn.Identity()
         
-        self.if_rope = pos_embed_scheme=='sprepe'
+        self.if_sprepe = pos_embed_scheme=='sprepe'
         self.if_axialrope = pos_embed_scheme=='axial_rope'
         self.if_mixrope = pos_embed_scheme=='mix_rope'
         self.if_relative_pe = pos_embed_scheme=='rpe'
@@ -150,7 +150,7 @@ class Attention(nn.Module):
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
             self.axial_rope = AxialRope((imgs[0] // ps[0], imgs[1] // ps[1]), self.head_dim // 2)
 
-        if self.if_rope:
+        if self.if_sprepe:
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, imgs, ps, ps)
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
@@ -214,7 +214,7 @@ class Attention(nn.Module):
             x = F.scaled_dot_product_attention(q, k, v, dropout_p=self.attn_drop_rate)
             flag = 1
 
-        if self.if_rope:
+        if self.if_sprepe:
             q, k = self.spheric_rope(q, k)
             q = q.to(dtype=v.dtype)
             k = k.to(dtype=v.dtype)
