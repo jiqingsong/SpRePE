@@ -115,14 +115,14 @@ class Attention(nn.Module):
         else:
             self.proj_drop = nn.Identity()
         
-        self.if_rope = pos_embed_scheme=='sprepe'
+        self.if_sprepe = pos_embed_scheme=='sprepe'
         self.if_axialrope = pos_embed_scheme=='axial_rope'
         self.if_mixrope = pos_embed_scheme=='mix_rope'
         self.if_relative_pe = pos_embed_scheme=='rpe'
         self.if_alibi = pos_embed_scheme=='alibi'
         self.if_rope_axial =  pos_embed_scheme=='sprepe_axial_rope'
-        self.if_sprepe_ape =  pos_embed_scheme=='sprepe_ape'
-        if self.if_sprepe_ape:
+        self.if_sprepe_lm =  pos_embed_scheme=='sprepe_lm'
+        if self.if_sprepe_lm:
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, (128, 256), (2, 2), (2, 2))
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
@@ -143,7 +143,7 @@ class Attention(nn.Module):
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
             self.axial_rope = AxialRope((64, 128), self.head_dim // 2)
 
-        if self.if_rope:
+        if self.if_sprepe:
             self.spheric_rope = SphericRope_vit(self.num_heads, self.head_dim, (128, 256), (2, 2), (2, 2))
             self.softmax = nn.Softmax(dim=-1) 
             self.attn_drop = nn.Dropout(self.attn_drop_rate)
@@ -187,7 +187,7 @@ class Attention(nn.Module):
         q, k, v = qkv.unbind(0)
         q, k = self.q_norm(q), self.k_norm(k)
         flag = 0
-        if self.if_sprepe_ape:
+        if self.if_sprepe_lm:
             sprepe_q, sprepe_k = self.spheric_rope(q, k) 
             q = sprepe_q * self.mask + q * (1 - self.mask)
             k = sprepe_k * self.mask + k * (1 - self.mask)
@@ -214,7 +214,7 @@ class Attention(nn.Module):
             x = F.scaled_dot_product_attention(q, k, v, dropout_p=self.attn_drop_rate)
             flag = 1
 
-        if self.if_rope:
+        if self.if_sprepe:
             q, k = self.spheric_rope(q, k)
             q = q.to(dtype=v.dtype)
             k = k.to(dtype=v.dtype)
@@ -370,7 +370,7 @@ class VisionTransformer(nn.Module):
         self.pos_embed_scheme=pos_embed_scheme
         num_patches = self.patch_embed.num_patches
 
-        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_ape':
+        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_lm':
             self.pos_embed = nn.Parameter(torch.zeros(1, num_patches, self.embed_dim))
             self.pos_embed.is_shared_mp = []
         
@@ -412,7 +412,7 @@ class VisionTransformer(nn.Module):
         self.out_size = self.out_ch * self.patch_size[0] * self.patch_size[1]
 
         self.head = nn.Linear(embed_dim, self.out_size, bias=False)
-        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_ape':
+        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_lm':
             nn.init.trunc_normal_(self.pos_embed, std=0.02)
         self.apply(self._init_weights)
 
@@ -430,7 +430,7 @@ class VisionTransformer(nn.Module):
         x = self.patch_embed(x).transpose(1, 2)  # patch linear embedding
 
         # add positional encoding to each token
-        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_ape':
+        if self.pos_embed_scheme == 'ape' or self.pos_embed_scheme == 'sprepe_lm':
             x = x + self.pos_embed
         return self.pos_drop(x)
 
